@@ -400,11 +400,9 @@ function Read-DepotChoice {
         Write-Host "$Prompt[no console, defaulting to N]" -ForegroundColor DarkGray
         return 'N'
     }
-    Write-Host $Prompt -ForegroundColor Black -BackgroundColor Red -NoNewline
-    $_k = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
-    $choice = $_k.Character.ToString()
-    Write-Host $choice
-    return $choice
+    $choice = ([string](Read-Host -Prompt $Prompt.TrimEnd())).Trim()
+    if ($choice -in 'y', 'yes') { return 'Y' }
+    return 'N'
 }
 
 function Invoke-DepotRename {

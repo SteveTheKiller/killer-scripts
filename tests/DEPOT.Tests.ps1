@@ -77,7 +77,8 @@ Describe 'Finding 12: admin purge needs a verified survivor' {
         $script:NewSid = (& $sid 1002)
         Reset-DepotState
         Mock Clear-Host { }
-        Mock Read-DepotChoice { $script:Choices.Dequeue() }
+        Mock Test-DepotInteractive { $true }
+        Mock Read-Host { $script:Choices.Dequeue() } -ParameterFilter { $Prompt -like '?) Do you want to*' }
         Mock Read-Host {
             if ($AsSecureString) { $s = New-Object System.Security.SecureString; 'pw'.ToCharArray() | ForEach-Object { $s.AppendChar($_) }; $s } else { 'techadmin' }
         }
@@ -128,9 +129,12 @@ Describe 'Finding 12: admin purge needs a verified survivor' {
         Should -Invoke Remove-LocalUser -Times 0 -Exactly
     }
 
-    It 'disables the renamed built-in Administrator by SID and deletes other local admins by SID once the new admin is verified' {
-        'N', 'Y', 'Y' | ForEach-Object { $script:Choices.Enqueue($_) }
+    It 'renames the computer, creates a local admin and purges other local admins after affirmative line input' {
+        'y', ' Yes ', 'Y' | ForEach-Object { $script:Choices.Enqueue($_) }
+        Mock Read-Host { 'NEWPC01' } -ParameterFilter { $Prompt -match 'New Device Name' }
         Invoke-DepotInteractiveSetup 6>$null 3>$null
+        Should -Invoke Rename-Computer -Times 1 -Exactly -ParameterFilter { $NewName -eq 'NEWPC01' }
+        Should -Invoke New-LocalUser -Times 1 -Exactly -ParameterFilter { $Name -eq 'techadmin' }
         Should -Invoke Disable-LocalUser -Times 1 -Exactly -ParameterFilter { $SID.Value -eq 'S-1-5-21-111-222-333-500' }
         Should -Invoke Remove-LocalUser -Times 1 -Exactly -ParameterFilter { $SID.Value -eq 'S-1-5-21-111-222-333-1001' }
         # not the survivor, and not the domain account that Remove-LocalUser cannot delete
@@ -423,7 +427,7 @@ Describe 'Finding 14: unattended runs, honest results and exit codes' {
     }
 
     Context 'no console, no technician' {
-        It 'Read-DepotChoice answers N without reading a key when the host is not interactive' {
+        It 'Read-DepotChoice answers N without prompting when the host is not interactive' {
             Mock Test-DepotInteractive { $false }
             Read-DepotChoice 'Rename? ' | Should -Be 'N'
         }
